@@ -1,6 +1,7 @@
 import { cookieService } from './storage';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://4j9s67zbu6.execute-api.us-east-1.amazonaws.com/prod';
+const BASE_URL = import.meta.env.VITE_API_URL;
+if (!BASE_URL) throw new Error('Configura VITE_API_URL para este entorno');
 
 export const authService = {
   login: async (email, password) => {
