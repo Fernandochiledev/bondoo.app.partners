@@ -67,21 +67,20 @@ const App = () => {
     }
   }, [isLightMode]);
 
+  const [referralError, setReferralError] = useState('');
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchUsers();
+    let active = true;
+    setAllUsers([]);
+    setReferralError('');
+    if (isAuthenticated && user?.isPartner && user?.partnerCode) {
+      authService.getReferrals().then(data => {
+        if (active) setAllUsers(data);
+      }).catch(err => {
+        if (active) setReferralError(err.message);
+      });
     }
-  }, [isAuthenticated]);
-
-  const fetchUsers = async () => {
-    try {
-      // El backend devuelve solo los referidos del partner autenticado
-      const data = await authService.getReferrals();
-      setAllUsers(data);
-    } catch (err) {
-      console.error("Error fetching referrals:", err);
-    }
-  };
+    return () => { active = false; };
+  }, [isAuthenticated, user?.userId, user?.isPartner, user?.partnerCode]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -153,7 +152,6 @@ const App = () => {
       setUser(authService.getUser());
       setShowCreateCodeModal(false);
       setNewPartnerCode('');
-      fetchUsers(); // Refresh the list
     } catch (err) {
       setError('Error al guardar el código de partner');
     } finally {
@@ -389,6 +387,7 @@ const App = () => {
 
       {/* Main Content */}
       <main className="main-content">
+        {referralError && <p role="alert">{referralError}</p>}
         <header className="header">
           <div className="search-bar">
             <Search size={18} color="var(--text-dim)" />

@@ -1,7 +1,24 @@
-import { cookieService } from './storage';
-
 const BASE_URL = import.meta.env.VITE_API_URL;
 if (!BASE_URL) throw new Error('Configura VITE_API_URL para este entorno');
+
+async function authenticatedRequest(path, options = {}) {
+  const token = localStorage.getItem('bondoo_token');
+  if (token) {
+    const headers = new Headers(options.headers);
+    headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(BASE_URL + path, { ...options, headers });
+    if (response.ok) return response;
+    const detail = await response.json().catch(() => ({}));
+    const expired = response.status === 401 ||
+      (response.status === 403 && detail.error === 'Token inválido o expirado');
+    if (!expired) throw new Error(detail.error || `Error de la API (${response.status})`);
+  }
+  if (localStorage.getItem('bondoo_token') === token) {
+    authService.logout();
+    window.location.replace('/');
+  }
+  throw new Error('Inicia sesión para continuar');
+}
 
 export const authService = {
   login: async (email, password) => {
@@ -35,12 +52,10 @@ export const authService = {
 
   updateUser: async (userId, userData) => {
     try {
-      const token = localStorage.getItem('bondoo_token');
-      const response = await fetch(`${BASE_URL}/bondoo/users/${userId}`, {
+      const response = await authenticatedRequest(`/bondoo/users/${userId}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(userData),
       });
@@ -80,12 +95,7 @@ export const authService = {
   // Devuelve SOLO los usuarios vinculados al partnerCode del usuario autenticado
   getReferrals: async () => {
     try {
-      const token = localStorage.getItem('bondoo_token');
-      const response = await fetch(`${BASE_URL}/bondoo/partner/referrals`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await authenticatedRequest(`/bondoo/partner/referrals`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Error fetching referrals');
       return data;
@@ -98,12 +108,7 @@ export const authService = {
   // Verifica en el backend si un partnerCode está disponible (case-insensitive)
   checkPartnerCode: async (code) => {
     try {
-      const token = localStorage.getItem('bondoo_token');
-      const response = await fetch(`${BASE_URL}/bondoo/partner/check-code?code=${encodeURIComponent(code)}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await authenticatedRequest(`/bondoo/partner/check-code?code=${encodeURIComponent(code)}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Error verificando código');
       return data.available;
